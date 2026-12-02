@@ -3,7 +3,7 @@
  * Plugin Name:       Blogging Live
  * Description:       A portable, extensible liveblog system built on WordPress posts, blocks, REST, and progressive enhancement.
  * Version:           1.0.0
- * Requires at least: 6.5
+ * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Blogging Live Contributors
  * License:           GPL-2.0-or-later

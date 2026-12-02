@@ -36,10 +36,13 @@ This model keeps the host URL canonical, gives every update a complete editorial
 - `LiveBlogPosting` structured data on public host pages
 - Documented hooks for notifications, CDN purges, alternate transports, author providers, advertising, and analytics
 - No custom database tables and no required third-party services
+- Abilities API integration, so agents, MCP clients, and automations can read coverage, post updates, and change the event status
+- Optional AI-written event summaries through the WordPress AI Client
+- Interactivity API reader, block bindings for the Site Editor, and native inspector fields on WordPress 7.2
 
 ## Requirements
 
-- WordPress 6.5 or newer
+- WordPress 6.6 or newer (tested up to 7.2). Abilities need 6.9, AI summaries need 7.0 with a connected AI provider, and inspector fields need 7.2; each is skipped on older versions.
 - PHP 8.1 or newer
 - A theme that renders post content through `the_content()` when using automatic placement
 
@@ -73,7 +76,7 @@ The feed is appended to enabled host content by default. Turn off automatic plac
 
 ## Rendering and delivery
 
-The first page of entries is rendered in PHP, so the feed remains readable and indexable without JavaScript. The browser script progressively adds:
+The first page of entries is rendered in PHP, so the feed remains readable and indexable without JavaScript. A script module built on the Interactivity API (`@blogging-live/view`) progressively adds:
 
 - polling while the event status is `live`, and a slower status check while it is `scheduled`, so readers who opened the page early start receiving updates when the event goes live; polling stops when the event ends;
 - a notification when newer entries are available;
@@ -131,6 +134,46 @@ Feed responses contain normalized entry data and rendered HTML, allowing the def
 
 The core `wp/v2` endpoints for containers and entries apply the same rule: a published entry is only visible to readers while its host post is published and has Blogging Live enabled, so updates prepared under an unpublished article stay private.
 
+## Abilities
+
+On WordPress 6.9 and newer, the plugin registers these abilities in the `blogging-live` category. They are available through `wp_get_ability()`, the REST API at `/wp-json/wp-abilities/v1/abilities/{name}/run`, and, from 7.1, to MCP and AI clients:
+
+| Ability | What it does | Required |
+| --- | --- | --- |
+| `blogging-live/get-blogging-live` | Event details, summary, and latest updates as plain text, by container or host post ID | Read access to the coverage |
+| `blogging-live/add-entry` | Publishes an update, or saves a draft, from text or block markup | `publish_blogging_live_entries` (or `edit_blogging_live_entries` for drafts) and edit access to the container |
+| `blogging-live/update-entry` | Edits an update's content, title, status, pinned, or key-event flag | Edit access to the update |
+| `blogging-live/set-status` | Sets the event to scheduled, live, or ended | Edit access to the container |
+| `blogging-live/generate-summary` | Writes a recap with the site's AI provider (WordPress 7.0+, only when AI is available) | Edit access to the container |
+
+Example, posting an update over REST:
+
+```bash
+curl -X POST https://example.com/wp-json/wp-abilities/v1/abilities/blogging-live/add-entry/run \
+  -u editor:application-password \
+  -H 'Content-Type: application/json' \
+  -d '{"input":{"blogging_live_id":123,"content":"Polls have closed.","is_key_event":true}}'
+```
+
+## Summaries
+
+A Blogging Live can have a short summary, shown under its title and output as `abstract` in the structured data. Editors can write it on the **Edit Blogging Live** screen. When the site has a connected AI provider (**Settings → Connectors**, WordPress 7.0+), **Generate with AI** drafts one from the key events, or the latest updates when none is marked, for the editor to review before saving.
+
+## Block bindings
+
+Two Block Bindings sources connect core blocks to coverage data in the Site Editor:
+
+- `blogging-live/event` reads the current host post's Blogging Live: `title`, `status`, `status_label`, `summary`, `last_updated`, `coverage_start`, `coverage_end`, `url`;
+- `blogging-live/entry` reads the current update: `title`, `authors`, `published`, `published_text`, `url`.
+
+Dates are ISO 8601, so they can be bound to the Date block. Values are empty for coverage the visitor cannot see.
+
+```html
+<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"blogging-live/event","args":{"key":"status_label"}}}}} -->
+<p></p>
+<!-- /wp:paragraph -->
+```
+
 ## Architecture
 
 The plugin is composed as a small set of features coordinated by `BloggingLive\Plugin`:
@@ -150,6 +193,10 @@ The plugin is composed as a small set of features coordinated by `BloggingLive\P
 | `RestApi` | Exposes containers and cursor-paginated entries |
 | `Cache` | Maintains generation-based object-cache keys |
 | `Seo` | Outputs `LiveBlogPosting` JSON-LD for public coverage |
+| `Abilities` | Registers Abilities API abilities for agents and automations |
+| `Summary` | Stores event summaries and generates them with the WordPress AI Client |
+| `EntityFields` | Registers inspector and Quick Edit fields on WordPress 7.2+ |
+| `BlockBindings` | Registers the event and update Block Bindings sources |
 
 Features depend on WordPress interfaces and explicit repositories rather than global publisher services. The result is a base plugin that can be adopted as-is or extended by a theme, companion plugin, CDN adapter, or real-time transport.
 
@@ -162,7 +209,7 @@ your-theme/blogging-live/blogging-live.php
 your-theme/blogging-live/entry.php
 ```
 
-Templates receive the normalized data used by the REST API. The entry template is also used for the pinned section; its `$data['context']` is `'pinned'` there and `'feed'` in the feed. Default CSS uses `blogging-live` and `blogging-live-entry` class prefixes so a theme can safely restyle the output.
+Templates receive the normalized data used by the REST API. Interactivity API directives are added to the rendered container by class name, so an overridden container template keeps live updates as long as it keeps the `blogging-live`, `blogging-live__entries`, `blogging-live__new-updates`, `blogging-live__load-older`, `blogging-live__message`, and `blogging-live__status` classes and the container's `data-*` attributes. The entry template is also used for the pinned section; its `$data['context']` is `'pinned'` there and `'feed'` in the feed. Default CSS uses `blogging-live` and `blogging-live-entry` class prefixes so a theme can safely restyle the output.
 
 ## Extension points
 

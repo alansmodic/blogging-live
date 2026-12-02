@@ -34,6 +34,9 @@ $blogging_live_status = $data['status'];
 			<div>
 				<p class="blogging-live__eyebrow"><?php esc_html_e( 'Live coverage', 'blogging-live' ); ?></p>
 				<h2 class="blogging-live__title"><?php echo esc_html( get_the_title( $blogging_live ) ); ?></h2>
+				<?php if ( ! empty( $data['summary'] ) ) : ?>
+					<p class="blogging-live__summary"><?php echo esc_html( $data['summary'] ); ?></p>
+				<?php endif; ?>
 			</div>
 			<span class="blogging-live__status" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: Event status. */ __( 'Blogging Live status: %s', 'blogging-live' ), $data['status_label'] ) ); ?>">
 				<?php echo esc_html( $data['status_label'] ); ?>

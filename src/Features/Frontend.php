@@ -134,6 +134,7 @@ final class Frontend implements Feature {
 				'pinned_limit'  => self::pinned_limit(),
 				'status'        => $status,
 				'status_label'  => BloggingLiveRepository::status_labels()[ $status ],
+				'summary'       => (string) get_post_meta( $blogging_live_id, Summary::META_KEY, true ),
 				'order'         => $order,
 				'refresh'       => max( 5, $refresh ),
 				'has_more'      => $feed['has_more'],
@@ -142,6 +143,19 @@ final class Frontend implements Feature {
 				'server_time'   => gmdate( 'Y-m-d H:i:s' ),
 				'show_header'   => ! isset( $args['show_header'] ) || (bool) $args['show_header'],
 				'endpoint'      => rest_url( 'blogging-live/v1/blogging-lives/' . $blogging_live_id . '/entries' ),
+			]
+		);
+
+		$output = self::add_directives(
+			$output,
+			[
+				'status'       => $status,
+				'statusLabel'  => BloggingLiveRepository::status_labels()[ $status ],
+				'olderHidden'  => ! $feed['has_more'],
+				'loading'      => false,
+				'message'      => '',
+				'pendingCount' => 0,
+				'pendingLabel' => '',
 			]
 		);
 
@@ -175,6 +189,64 @@ final class Frontend implements Feature {
 
 	public function entry_html( WP_Post $entry ): string {
 		return $this->entry_payload( $entry )['html'];
+	}
+
+	/**
+	 * Add the Interactivity API directives that assets/js/view.js uses.
+	 *
+	 * They are added to the rendered markup by class name rather than written in
+	 * the template, so theme overrides of blogging-live/blogging-live.php keep
+	 * their live updates without copying the directives.
+	 *
+	 * @param array<string, mixed> $context Initial client context of the container.
+	 */
+	public static function add_directives( string $html, array $context ): string {
+		$tags = new \WP_HTML_Tag_Processor( $html );
+
+		if ( ! $tags->next_tag( [ 'class_name' => 'blogging-live' ] ) || null === $tags->get_attribute( 'data-endpoint' ) ) {
+			return $html;
+		}
+
+		$tags->set_attribute( 'data-wp-interactive', 'blogging-live' );
+		$tags->set_attribute( 'data-wp-context', (string) wp_json_encode( $context, JSON_HEX_TAG | JSON_HEX_AMP ) );
+		$tags->set_attribute( 'data-wp-init', 'callbacks.start' );
+		$tags->set_attribute( 'data-wp-watch', 'callbacks.syncStatus' );
+		$tags->set_attribute( 'data-wp-on-document--visibilitychange', 'callbacks.onVisibilityChange' );
+
+		$directives = [
+			'blogging-live__status'      => [
+				'data-wp-text' => 'context.statusLabel',
+			],
+			'blogging-live__new-updates' => [
+				'data-wp-bind--hidden' => '!context.pendingCount',
+				'data-wp-text'         => 'context.pendingLabel',
+				'data-wp-on--click'    => 'actions.showPending',
+			],
+			'blogging-live__load-older'  => [
+				'data-wp-bind--hidden'   => 'context.olderHidden',
+				'data-wp-bind--disabled' => 'context.loading',
+				'data-wp-on--click'      => 'actions.loadOlder',
+			],
+			'blogging-live__message'     => [
+				'data-wp-text' => 'context.message',
+			],
+		];
+
+		while ( $directives && $tags->next_tag() ) {
+			foreach ( $directives as $class_name => $attributes ) {
+				if ( ! $tags->has_class( $class_name ) ) {
+					continue;
+				}
+
+				foreach ( $attributes as $name => $value ) {
+					$tags->set_attribute( $name, $value );
+				}
+				unset( $directives[ $class_name ] );
+				break;
+			}
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**

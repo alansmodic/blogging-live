@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added: Abilities API integration (WordPress 6.9+): `blogging-live/get-blogging-live`, `add-entry`, `update-entry`, `set-status`, and `generate-summary`, available to PHP, REST, and, from 7.1, MCP and AI clients. On 7.2 they declare `required_capabilities`.
+- Added: event summaries, shown under the title, in the container REST response, and as `abstract` in the structured data. On WordPress 7.0+ with a connected AI provider, **Generate with AI** drafts one through the WordPress AI Client.
+- Added: on WordPress 7.2, the update's Blogging Live, pinned, and key-event settings and the host's enable setting are entity fields, so they appear in the DataForm inspector and Quick Edit; the sidebar panels keep only the links there, and the missing-Blogging-Live warning becomes an editor notice.
+- Added: `blogging-live/event` and `blogging-live/entry` Block Bindings sources.
+- Changed: the reader script is now the `@blogging-live/view` script module built on the Interactivity API. The classic `blogging-live` script handle and `window.BloggingLiveSettings` are removed; browser events are unchanged. Directives are added to the rendered markup, so overridden templates keep working.
+- Changed: requires WordPress 6.6 and is tested up to 7.2. The editor script no longer depends on `wp-edit-post` and uses `wp.editor.PluginDocumentSettingPanel` directly.
 - Fixed: capabilities are now installed on `init` (once per site, versioned), so the plugin works when loaded from code on WordPress VIP or network-activated, where activation hooks never run. Changes to `blogging_live_capability_roles` apply on the next load, revoking capabilities from roles removed from the list.
 - Fixed: published entries and containers under a draft, unpublished, or disabled host were readable by anyone through the core `wp/v2` REST endpoints. A custom REST controller now applies the plugin's visibility rules.
 - Fixed: touching the host's modified time re-saved the host with `wp_update_post()`, which re-sanitized its content for users without `unfiltered_html` and fired `save_post` integrations on every entry change. The column is now updated directly.

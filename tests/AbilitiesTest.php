@@ -1,0 +1,127 @@
+<?php
+/**
+ * Abilities API tests (WordPress 6.9+).
+ *
+ * @package BloggingLive
+ */
+
+declare(strict_types=1);
+
+use BloggingLive\Features\Abilities;
+use BloggingLive\Tests\TestCase;
+
+final class AbilitiesTest extends TestCase {
+	public function set_up(): void {
+		parent::set_up();
+
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'The Abilities API requires WordPress 6.9 or later.' );
+		}
+	}
+
+	public function test_abilities_are_registered_in_their_category(): void {
+		foreach ( [ 'get-blogging-live', 'add-entry', 'update-entry', 'set-status' ] as $name ) {
+			$ability = wp_get_ability( 'blogging-live/' . $name );
+			$this->assertNotNull( $ability, $name );
+			$this->assertSame( Abilities::CATEGORY, $ability->get_category() );
+		}
+	}
+
+	public function test_get_blogging_live_by_host_respects_visibility(): void {
+		[ $host_id, $blogging_live_id ] = $this->create_blogging_live( 'draft' );
+		$this->create_entry( $blogging_live_id, [ 'post_title' => 'First' ] );
+		$ability = wp_get_ability( 'blogging-live/get-blogging-live' );
+
+		$result = $ability->execute( [ 'post_id' => $host_id ] );
+		$this->assertIsArray( $result );
+		$this->assertSame( $blogging_live_id, $result['id'] );
+		$this->assertSame( 'First', $result['entries'][0]['title'] );
+		$this->assertFalse( $result['is_public'] );
+
+		// Readers cannot see coverage under a draft host.
+		wp_set_current_user( 0 );
+		$this->assertWPError( $ability->execute( [ 'post_id' => $host_id ] ) );
+	}
+
+	public function test_add_entry_publishes_plain_text_as_paragraph_blocks(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+
+		$result = wp_get_ability( 'blogging-live/add-entry' )->execute(
+			[
+				'blogging_live_id' => $blogging_live_id,
+				'title'            => 'Turnout',
+				'content'          => "Turnout is up.\n\nCounting continues.",
+				'is_key_event'     => true,
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$this->assertSame( 'publish', $result['status'] );
+		$this->assertTrue( $result['is_key_event'] );
+
+		$entry = get_post( $result['id'] );
+		$this->assertSame( $blogging_live_id, $entry->post_parent );
+		$this->assertSame( 2, substr_count( $entry->post_content, '<!-- wp:paragraph -->' ) );
+	}
+
+	public function test_add_entry_requires_publish_capability_to_publish(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+		$ability                = wp_get_ability( 'blogging-live/add-entry' );
+		$author_id              = self::factory()->user->create( [ 'role' => 'author' ] );
+		$input                  = [
+			'blogging_live_id' => $blogging_live_id,
+			'content'          => 'Update',
+		];
+
+		// Authors receive no Blogging Live capabilities by default.
+		wp_set_current_user( $author_id );
+		$this->assertWPError( $ability->execute( $input ) );
+
+		wp_set_current_user( 0 );
+		$this->assertWPError( $ability->execute( $input ) );
+	}
+
+	public function test_update_entry_changes_only_given_fields(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+		$entry_id               = $this->create_entry( $blogging_live_id, [ 'post_title' => 'Original' ] );
+
+		$result = wp_get_ability( 'blogging-live/update-entry' )->execute(
+			[
+				'id'        => $entry_id,
+				'is_pinned' => true,
+			]
+		);
+
+		$this->assertIsArray( $result );
+		$this->assertTrue( $result['is_pinned'] );
+		$this->assertSame( 'Original', get_post( $entry_id )->post_title );
+	}
+
+	public function test_set_status(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+		$ability                = wp_get_ability( 'blogging-live/set-status' );
+
+		$result = $ability->execute(
+			[
+				'id'     => $blogging_live_id,
+				'status' => 'live',
+			]
+		);
+		$this->assertSame( 'live', $result['status'] );
+		$this->assertSame( 'live', get_post_meta( $blogging_live_id, '_blogging_live_status', true ) );
+
+		$this->assertWPError(
+			$ability->execute(
+				[
+					'id'     => $blogging_live_id,
+					'status' => 'paused',
+				]
+			)
+		);
+	}
+
+	public function test_to_blocks_keeps_block_markup(): void {
+		$blocks = '<!-- wp:heading --><h2>Result</h2><!-- /wp:heading -->';
+		$this->assertSame( $blocks, Abilities::to_blocks( $blocks ) );
+	}
+}

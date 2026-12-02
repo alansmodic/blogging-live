@@ -28,6 +28,11 @@
 	margin: 0;
 }
 
+.blogging-live__summary {
+	margin: .5rem 0 0;
+	max-width: 65ch;
+}
+
 .blogging-live__status,
 .blogging-live-entry__badge {
 	background: #f0f0f1;

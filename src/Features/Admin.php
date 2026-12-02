@@ -132,6 +132,16 @@ final class Admin implements Feature {
 			<input class="small-text" id="blogging-live-refresh" type="number" min="0" max="300" name="blogging_live_refresh" value="<?php echo esc_attr( (string) $refresh ); ?>"> <?php esc_html_e( 'seconds', 'blogging-live' ); ?>
 			<br><span class="description"><?php esc_html_e( 'Use 0 to inherit the global setting.', 'blogging-live' ); ?></span>
 		</p>
+		<p>
+			<label for="blogging-live-summary"><strong><?php esc_html_e( 'Summary', 'blogging-live' ); ?></strong></label><br>
+			<textarea class="widefat" id="blogging-live-summary" name="blogging_live_summary" rows="5"><?php echo esc_textarea( (string) get_post_meta( $post->ID, Summary::META_KEY, true ) ); ?></textarea>
+			<span class="description"><?php esc_html_e( 'A short recap shown above the updates.', 'blogging-live' ); ?></span>
+		</p>
+		<p>
+			<?php // Shown by assets/js/summary.js when the site has an AI provider. ?>
+			<button type="button" class="button blogging-live-summary__generate" data-id="<?php echo esc_attr( (string) $post->ID ); ?>" hidden><?php esc_html_e( 'Generate with AI', 'blogging-live' ); ?></button>
+			<span class="blogging-live-summary__status description" role="status" aria-live="polite"></span>
+		</p>
 		<?php if ( $host_id ) : ?>
 			<p><a href="<?php echo esc_url( get_edit_post_link( $host_id ) ?? '' ); ?>"><?php esc_html_e( 'Edit host content', 'blogging-live' ); ?></a></p>
 		<?php endif; ?>
@@ -215,6 +225,7 @@ final class Admin implements Feature {
 		update_post_meta( $post_id, '_blogging_live_refresh_interval', min( 300, absint( $_POST['blogging_live_refresh'] ?? 0 ) ) );
 		update_post_meta( $post_id, '_blogging_live_start_gmt', $this->local_input_to_utc( sanitize_text_field( wp_unslash( $_POST['blogging_live_start'] ?? '' ) ) ) );
 		update_post_meta( $post_id, '_blogging_live_end_gmt', $this->local_input_to_utc( sanitize_text_field( wp_unslash( $_POST['blogging_live_end'] ?? '' ) ) ) );
+		update_post_meta( $post_id, Summary::META_KEY, sanitize_textarea_field( wp_unslash( $_POST['blogging_live_summary'] ?? '' ) ) );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 

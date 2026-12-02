@@ -35,6 +35,18 @@ final class Metadata implements Feature {
 		$this->register_scalar( PostTypes::BLOGGING_LIVE_POST_TYPE, '_blogging_live_refresh_interval', 'integer', 0 );
 		$this->register_scalar( PostTypes::BLOGGING_LIVE_POST_TYPE, '_blogging_live_order', 'string', 'desc' );
 		$this->register_scalar( PostTypes::BLOGGING_LIVE_POST_TYPE, '_blogging_live_cache_generation', 'integer', 1, false );
+		register_post_meta(
+			PostTypes::BLOGGING_LIVE_POST_TYPE,
+			Summary::META_KEY,
+			[
+				'type'              => 'string',
+				'single'            => true,
+				'default'           => '',
+				'show_in_rest'      => true,
+				'sanitize_callback' => 'sanitize_textarea_field',
+				'auth_callback'     => [ $this, 'can_edit_meta' ],
+			]
+		);
 
 		$this->register_scalar( PostTypes::ENTRY_POST_TYPE, '_blogging_live_is_pinned', 'boolean', false );
 		$this->register_scalar( PostTypes::ENTRY_POST_TYPE, '_blogging_live_is_key_event', 'boolean', false );
