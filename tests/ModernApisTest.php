@@ -44,12 +44,12 @@ final class ModernApisTest extends TestCase {
 
 	public function test_summary_is_rendered_escaped(): void {
 		[ $host_id, $blogging_live_id ] = $this->create_blogging_live();
-		update_post_meta( $blogging_live_id, Summary::META_KEY, 'Polls <b>closed</b>.' );
+		// The meta sanitizer strips tags; quotes survive it and must be escaped on output.
+		update_post_meta( $blogging_live_id, Summary::META_KEY, 'Polls <b>closed</b> "early".' );
 
 		$html = do_shortcode( '[blogging-live post_id="' . $host_id . '"]' );
 
-		$this->assertStringContainsString( 'blogging-live__summary', $html );
-		$this->assertStringContainsString( 'Polls &lt;b&gt;closed&lt;/b&gt;.', $html );
+		$this->assertStringContainsString( '<p class="blogging-live__summary">Polls closed &quot;early&quot;.</p>', $html );
 	}
 
 	public function test_summary_source_prefers_key_events(): void {

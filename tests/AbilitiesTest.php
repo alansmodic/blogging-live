@@ -160,9 +160,9 @@ final class AbilitiesTest extends TestCase {
 	public function test_update_entry_with_post_fields_and_flags_refreshes_once(): void {
 		[ , $blogging_live_id ] = $this->create_blogging_live();
 		$entry_id               = $this->create_entry( $blogging_live_id );
-		$changes                = 0;
+		$changes                = [];
 		$count                  = static function () use ( &$changes ): void {
-			++$changes;
+			$changes[] = wp_debug_backtrace_summary();
 		};
 		add_action( 'blogging_live_entry_changed', $count );
 
@@ -179,7 +179,7 @@ final class AbilitiesTest extends TestCase {
 
 		$this->assertTrue( $result['is_pinned'] );
 		$this->assertSame( 'Corrected', get_post( $entry_id )->post_title );
-		$this->assertSame( 1, $changes );
+		$this->assertCount( 1, $changes, implode( "\n\n", $changes ) );
 	}
 
 	public function test_to_blocks_keeps_block_markup(): void {
