@@ -109,6 +109,22 @@ add_filter(
 );
 ```
 
+From WordPress 7.1, only read-only abilities are public, which offers them to MCP and AI clients. To offer a write ability to them too, set `meta.public`. Its permission checks still apply to every call.
+
+```php
+add_filter(
+	'blogging_live_ability_args',
+	static function ( array $args, string $name ): array {
+		if ( 'blogging-live/add-entry' === $name ) {
+			$args['meta']['public'] = true;
+		}
+		return $args;
+	},
+	10,
+	2
+);
+```
+
 ### `blogging_live_ai_summary_enabled`
 
 Filters whether AI-generated summaries are offered. Defaults to whether the WordPress AI Client is available (7.0+) and `wp_supports_ai()` is true.
@@ -119,7 +135,7 @@ Filters the system instruction sent to the AI model when it summarizes coverage.
 
 ### `blogging_live_use_entity_fields`
 
-Filters whether the plugin registers its settings as entity fields in the WordPress 7.2+ inspector. Return `false` to keep the plugin's own sidebar controls.
+Filters whether the plugin registers its settings as entity fields in the WordPress 7.2+ inspector. Return `false` to keep the plugin's own sidebar controls. Themes can add this filter in `functions.php`.
 
 ### `blogging_live_schema`
 

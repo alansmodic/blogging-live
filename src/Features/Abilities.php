@@ -201,7 +201,7 @@ final class Abilities implements Feature {
 				'blogging-live/generate-summary',
 				[
 					'label'                 => __( 'Generate Blogging Live summary', 'blogging-live' ),
-					'description'           => __( 'Writes a short recap of a Blogging Live from its key events, or its latest updates when none is marked, with the site\'s AI provider. Saves it as the event summary unless save is false.', 'blogging-live' ),
+					'description'           => __( 'Writes a short recap of a Blogging Live from its key events, or its latest updates when none is marked, with the site\'s AI provider. Returns it for review; saves it as the event summary only when save is true.', 'blogging-live' ),
 					'required_capabilities' => [ 'edit_blogging_lives' ],
 					'input_schema'          => [
 						'type'                 => 'object',
@@ -213,8 +213,9 @@ final class Abilities implements Feature {
 								'minimum' => 1,
 							],
 							'save' => [
-								'type'    => 'boolean',
-								'default' => true,
+								'type'        => 'boolean',
+								'description' => __( 'Save the summary on the Blogging Live, where readers see it. By default it is only returned, for an editor to review.', 'blogging-live' ),
+								'default'     => false,
 							],
 						],
 					],
@@ -282,6 +283,9 @@ final class Abilities implements Feature {
 					'post_title'   => sanitize_text_field( (string) ( $input['title'] ?? '' ) ),
 					'post_content' => self::to_blocks( (string) $input['content'] ),
 					'post_author'  => get_current_user_id(),
+					// Written before save hooks fire, so blogging_live_entry_published
+					// listeners see the flags and the entry is refreshed once.
+					'meta_input'   => [ '_blogging_live_author_ids' => [ get_current_user_id() ] ] + $this->flag_meta( $input ),
 				]
 			),
 			true
@@ -290,9 +294,6 @@ final class Abilities implements Feature {
 		if ( is_wp_error( $entry_id ) ) {
 			return $entry_id;
 		}
-
-		update_post_meta( $entry_id, '_blogging_live_author_ids', [ get_current_user_id() ] );
-		$this->apply_flags( $entry_id, $input );
 
 		return $this->entry_result( $entry_id );
 	}
@@ -328,13 +329,18 @@ final class Abilities implements Feature {
 		}
 
 		if ( count( $postarr ) > 1 ) {
-			$result = wp_update_post( wp_slash( $postarr ), true );
+			// Flags go in the same save, so lifecycle hooks see them.
+			$postarr['meta_input'] = $this->flag_meta( $input );
+			$result                = wp_update_post( wp_slash( $postarr ), true );
 			if ( is_wp_error( $result ) ) {
 				return $result;
 			}
+		} else {
+			// Flag-only changes are refreshed once at shutdown by Lifecycle.
+			foreach ( $this->flag_meta( $input ) as $key => $value ) {
+				update_post_meta( $entry_id, $key, $value );
+			}
 		}
-
-		$this->apply_flags( $entry_id, $input );
 
 		return $this->entry_result( $entry_id );
 	}
@@ -369,7 +375,7 @@ final class Abilities implements Feature {
 			return $summary;
 		}
 
-		$save = ! isset( $input['save'] ) || (bool) $input['save'];
+		$save = ! empty( $input['save'] );
 		if ( $save ) {
 			update_post_meta( $blogging_live_id, Summary::META_KEY, $summary );
 		}
@@ -404,11 +410,14 @@ final class Abilities implements Feature {
 	/**
 	 * Register an ability with the arguments the running WordPress version supports.
 	 *
+	 * Every ability is available over REST to users who pass its permission
+	 * checks. Only read-only abilities are public, which also offers them to MCP
+	 * and AI clients; sites opt write abilities in by setting meta.public with
+	 * the blogging_live_ability_args filter.
+	 *
 	 * @param array<string, mixed> $args Ability arguments, with annotations at the top level.
 	 */
 	private function register_ability( string $name, array $args ): void {
-		global $wp_version;
-
 		$args['category'] = self::CATEGORY;
 		$args['meta']     = [
 			'annotations'  => $args['annotations'],
@@ -416,14 +425,8 @@ final class Abilities implements Feature {
 		];
 		unset( $args['annotations'] );
 
-		// The unified public flag, which also offers abilities to MCP and AI clients, is new in 7.1.
-		if ( version_compare( $wp_version, '7.1-alpha', '>=' ) ) {
-			$args['meta']['public'] = true;
-		}
-
-		// Declared capabilities are new in 7.2; older versions rely on the permission callback alone.
-		if ( isset( $args['required_capabilities'] ) && version_compare( $wp_version, '7.2-alpha', '<' ) ) {
-			unset( $args['required_capabilities'] );
+		if ( self::supports_public_flag() ) {
+			$args['meta']['public'] = ! empty( $args['meta']['annotations']['readonly'] );
 		}
 
 		/**
@@ -435,9 +438,48 @@ final class Abilities implements Feature {
 		 */
 		$args = (array) apply_filters( 'blogging_live_ability_args', $args, $name );
 
-		if ( $args ) {
-			wp_register_ability( $name, $args );
+		if ( ! $args ) {
+			return;
 		}
+
+		// Remove arguments this version does not know; the permission callbacks
+		// make the same checks as required_capabilities.
+		if ( ! self::supports_public_flag() ) {
+			unset( $args['meta']['public'] );
+		}
+		if ( ! self::ability_class_has( 'method', 'get_required_capabilities' ) ) {
+			unset( $args['required_capabilities'] );
+		}
+
+		wp_register_ability( $name, $args );
+	}
+
+	/**
+	 * Whether abilities accept the meta.public flag (added in WordPress 7.1).
+	 *
+	 * The marker is an internal constant, so the version check keeps the flag on
+	 * 7.1+ should core rename it; the constant also covers backports.
+	 */
+	private static function supports_public_flag(): bool {
+		global $wp_version;
+
+		return self::ability_class_has( 'constant', 'DEFAULT_PUBLIC' ) || version_compare( (string) $wp_version, '7.1-alpha', '>=' );
+	}
+
+	/**
+	 * Feature-detect the running WP_Ability class. Reflection is used because
+	 * the marker constant is protected.
+	 *
+	 * @param 'method'|'constant' $kind Member kind.
+	 */
+	private static function ability_class_has( string $kind, string $name ): bool {
+		if ( ! class_exists( 'WP_Ability' ) ) {
+			return false;
+		}
+
+		$class = new \ReflectionClass( 'WP_Ability' );
+
+		return 'method' === $kind ? $class->hasMethod( $name ) : $class->hasConstant( $name );
 	}
 
 	private function resolve_id( mixed $input ): int {
@@ -466,15 +508,20 @@ final class Abilities implements Feature {
 	}
 
 	/**
+	 * Entry flag meta present in the input.
+	 *
 	 * @param array<string, mixed> $input Prepared input.
+	 * @return array<string, bool>
 	 */
-	private function apply_flags( int $entry_id, array $input ): void {
+	private function flag_meta( array $input ): array {
+		$meta = [];
 		if ( isset( $input['is_pinned'] ) ) {
-			update_post_meta( $entry_id, '_blogging_live_is_pinned', (bool) $input['is_pinned'] );
+			$meta['_blogging_live_is_pinned'] = (bool) $input['is_pinned'];
 		}
 		if ( isset( $input['is_key_event'] ) ) {
-			update_post_meta( $entry_id, '_blogging_live_is_key_event', (bool) $input['is_key_event'] );
+			$meta['_blogging_live_is_key_event'] = (bool) $input['is_key_event'];
 		}
+		return $meta;
 	}
 
 	/**

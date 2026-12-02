@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: PHPCS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer
+
+      - run: composer install --no-progress --no-interaction
+
+      - run: composer lint
+
+  test:
+    name: PHPUnit (WordPress ${{ matrix.wp }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest release with the Abilities API.
+          - wp: '6.9.12'
+            tests-ref: '6.9.12'
+            php: '8.1'
+          # Update to the 7.2 release and its tag once it ships.
+          - wp: '7.2-RC4'
+            tests-ref: '7.2'
+            php: '8.3'
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      WP_CORE_DIR: /tmp/wordpress
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+          coverage: none
+          tools: composer
+
+      - run: composer install --no-progress --no-interaction
+
+      - name: Install WordPress ${{ matrix.wp }}
+        run: |
+          curl -fsSL "https://wordpress.org/wordpress-${{ matrix.wp }}.zip" -o /tmp/wordpress.zip
+          unzip -q /tmp/wordpress.zip -d /tmp
+
+      - name: Install the WordPress test library
+        run: |
+          git clone --quiet --depth 1 --branch "${{ matrix.tests-ref }}" --filter=blob:none --sparse \
+            https://github.com/WordPress/wordpress-develop.git /tmp/wordpress-develop
+          git -C /tmp/wordpress-develop sparse-checkout set tests/phpunit/includes tests/phpunit/data
+          mkdir -p "$WP_TESTS_DIR"
+          cp -R /tmp/wordpress-develop/tests/phpunit/includes /tmp/wordpress-develop/tests/phpunit/data "$WP_TESTS_DIR/"
+          sed -e "s:dirname( __FILE__ ) . '/src/':'$WP_CORE_DIR/':" \
+              -e "s/youremptytestdbnamehere/wordpress_test/" \
+              -e "s/yourusernamehere/root/" \
+              -e "s/yourpasswordhere/root/" \
+              -e "s/'localhost'/'127.0.0.1:3306'/" \
+              /tmp/wordpress-develop/wp-tests-config-sample.php > "$WP_TESTS_DIR/wp-tests-config.php"
+          grep -q "'$WP_CORE_DIR/'" "$WP_TESTS_DIR/wp-tests-config.php"
+
+      - run: composer test
