@@ -107,6 +107,34 @@ final class ModernApisTest extends TestCase {
 		$this->assertTrue( EntityFields::is_supported() );
 	}
 
+	public function test_theme_can_opt_out_of_entity_fields(): void {
+		if ( ! function_exists( 'wp_get_registered_entity_fields' ) ) {
+			$this->markTestSkipped( 'The Entity Fields API requires WordPress 7.2 or later.' );
+		}
+
+		// The registry fills once per request, and only while it fires
+		// wp_entity_fields_api_init itself, so reset it to make the next read
+		// run the plugin's callbacks with a filter added after plugins_loaded,
+		// as a theme would.
+		$instance = new ReflectionProperty( 'WP_Entity_Fields_Registry', 'instance' );
+		$instance->setValue( null, null );
+		add_filter( 'blogging_live_use_entity_fields', '__return_false' );
+
+		try {
+			$entry_ids = wp_list_pluck( wp_get_registered_entity_fields( 'postType', 'blogging_live_entry' ), 'id' );
+			$host_ids  = wp_list_pluck( wp_get_registered_entity_fields( 'postType', 'post' ), 'id' );
+
+			$this->assertNotContains( 'blogging_live_is_pinned', $entry_ids );
+			$this->assertNotContains( 'blogging_live_parent', $entry_ids );
+			$this->assertNotContains( 'blogging_live_enabled', $host_ids );
+			// Editor passes this to editor.js, which then renders its own controls.
+			$this->assertFalse( EntityFields::is_supported() );
+		} finally {
+			remove_filter( 'blogging_live_use_entity_fields', '__return_false' );
+			$instance->setValue( null, null );
+		}
+	}
+
 	private function summary(): Summary {
 		$entries = new BloggingLive\Repositories\EntryRepository( new BloggingLive\Features\Cache() );
 		return new Summary( $entries, new BloggingLive\EntryPresenter() );

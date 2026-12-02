@@ -456,9 +456,14 @@ final class Abilities implements Feature {
 
 	/**
 	 * Whether abilities accept the meta.public flag (added in WordPress 7.1).
+	 *
+	 * The marker is an internal constant, so the version check keeps the flag on
+	 * 7.1+ should core rename it; the constant also covers backports.
 	 */
 	private static function supports_public_flag(): bool {
-		return self::ability_class_has( 'constant', 'DEFAULT_PUBLIC' );
+		global $wp_version;
+
+		return self::ability_class_has( 'constant', 'DEFAULT_PUBLIC' ) || version_compare( (string) $wp_version, '7.1-alpha', '>=' );
 	}
 
 	/**

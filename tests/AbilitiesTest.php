@@ -144,15 +144,42 @@ final class AbilitiesTest extends TestCase {
 	}
 
 	public function test_only_read_abilities_are_public(): void {
-		$meta = wp_get_ability( 'blogging-live/get-blogging-live' )->get_meta();
-		if ( ! array_key_exists( 'public', $meta ) ) {
+		// Gate on the version, not on the flag: if detection breaks on 7.1+, this must fail.
+		if ( version_compare( $GLOBALS['wp_version'], '7.1-alpha', '<' ) ) {
 			$this->markTestSkipped( 'The public ability flag requires WordPress 7.1 or later.' );
 		}
 
+		$meta = wp_get_ability( 'blogging-live/get-blogging-live' )->get_meta();
+		$this->assertArrayHasKey( 'public', $meta );
 		$this->assertTrue( $meta['public'] );
 		foreach ( [ 'add-entry', 'update-entry', 'set-status' ] as $name ) {
 			$this->assertFalse( wp_get_ability( 'blogging-live/' . $name )->get_meta()['public'], $name );
 		}
+	}
+
+	public function test_update_entry_with_post_fields_and_flags_refreshes_once(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+		$entry_id               = $this->create_entry( $blogging_live_id );
+		$changes                = 0;
+		$count                  = static function () use ( &$changes ): void {
+			++$changes;
+		};
+		add_action( 'blogging_live_entry_changed', $count );
+
+		$result = wp_get_ability( 'blogging-live/update-entry' )->execute(
+			[
+				'id'        => $entry_id,
+				'title'     => 'Corrected',
+				'is_pinned' => true,
+			]
+		);
+		// The meta change queued a shutdown refresh; the save must have cleared it.
+		$this->flush_pending_refreshes();
+		remove_action( 'blogging_live_entry_changed', $count );
+
+		$this->assertTrue( $result['is_pinned'] );
+		$this->assertSame( 'Corrected', get_post( $entry_id )->post_title );
+		$this->assertSame( 1, $changes );
 	}
 
 	public function test_to_blocks_keeps_block_markup(): void {
