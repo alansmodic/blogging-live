@@ -97,7 +97,7 @@ final class Editor implements Feature {
 		wp_enqueue_script(
 			'blogging-live-editor',
 			BLOGGING_LIVE_URL . 'assets/js/editor.js',
-			[ 'wp-components', 'wp-core-data', 'wp-data', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins', 'wp-url' ],
+			[ 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-notices', 'wp-plugins', 'wp-url' ],
 			BLOGGING_LIVE_VERSION,
 			true
 		);
@@ -112,6 +112,7 @@ final class Editor implements Feature {
 					'adminUrl'       => admin_url(),
 					'canCreate'      => current_user_can( 'create_blogging_lives' ),
 					'containerLimit' => 100,
+					'entityFields'   => EntityFields::is_supported(),
 				]
 			) . ';',
 			'before'

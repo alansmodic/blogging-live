@@ -96,9 +96,38 @@ Filters trusted rendered block content immediately before an entry template outp
 
 Filters the complete server-rendered Blogging Live container.
 
+### `blogging_live_ability_args`
+
+Filters the arguments of each Blogging Live ability before it is registered (WordPress 6.9+). Return an empty array to skip an ability.
+
+```php
+add_filter(
+	'blogging_live_ability_args',
+	static fn( array $args, string $name ): array => 'blogging-live/set-status' === $name ? [] : $args,
+	10,
+	2
+);
+```
+
+### `blogging_live_ai_summary_enabled`
+
+Filters whether AI-generated summaries are offered. Defaults to whether the WordPress AI Client is available (7.0+) and `wp_supports_ai()` is true.
+
+### `blogging_live_summary_instruction`
+
+Filters the system instruction sent to the AI model when it summarizes coverage. Receives the instruction and the Blogging Live ID.
+
+### `blogging_live_use_entity_fields`
+
+Filters whether the plugin registers its settings as entity fields in the WordPress 7.2+ inspector. Return `false` to keep the plugin's own sidebar controls.
+
 ### `blogging_live_schema`
 
 Filters the complete `LiveBlogPosting` array. Return an empty array to suppress the plugin's JSON-LD.
+
+## Script modules
+
+The reader script is the `@blogging-live/view` script module, built on the Interactivity API in the `blogging-live` store namespace. It replaces the classic `blogging-live` script handle and the `window.BloggingLiveSettings` global; its strings and nonce come from `wp_interactivity_config( 'blogging-live' )`. Integrations that depended on the old handle should listen to the browser events below instead.
 
 ## Template integration
 

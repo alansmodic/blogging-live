@@ -1,8 +1,8 @@
 === Blogging Live ===
 Contributors: blogging-live-contributors
 Tags: liveblog, publishing, gutenberg, rest-api, newsroom
-Requires at least: 6.5
-Tested up to: 6.8
+Requires at least: 6.6
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -37,11 +37,23 @@ No. It uses registered post types and post meta.
 
 Yes. Copy the templates to `your-theme/blogging-live/`.
 
+= Can AI agents or automations post updates? =
+
+Yes, on WordPress 6.9 and newer. The plugin registers Abilities API abilities to read coverage, add and edit updates, and change the event status, with the same permission checks as the editor. See the README for details.
+
+= Does it use AI? =
+
+Only if you ask it to. On WordPress 7.0 and newer with a connected AI provider, editors can draft an event summary with **Generate with AI** and review it before saving. Nothing is sent to an AI provider otherwise.
+
 = Does uninstall delete published coverage? =
 
 No. Editorial content is preserved by default.
 
 == Changelog ==
+
+= Unreleased =
+* Tested with WordPress 7.2; requires WordPress 6.6.
+* Abilities API integration, AI-generated summaries, Interactivity API reader, 7.2 inspector fields, and Block Bindings sources.
 
 = 1.0.0 =
 * Initial standalone architecture.

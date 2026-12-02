@@ -9,12 +9,15 @@ declare(strict_types=1);
 
 namespace BloggingLive;
 
+use BloggingLive\Features\Abilities;
 use BloggingLive\Features\Admin;
 use BloggingLive\Features\Assets;
+use BloggingLive\Features\BlockBindings;
 use BloggingLive\Features\Blocks;
 use BloggingLive\Features\Cache;
 use BloggingLive\Features\Capabilities;
 use BloggingLive\Features\Editor;
+use BloggingLive\Features\EntityFields;
 use BloggingLive\Features\Frontend;
 use BloggingLive\Features\Lifecycle;
 use BloggingLive\Features\Metadata;
@@ -22,6 +25,7 @@ use BloggingLive\Features\PostTypes;
 use BloggingLive\Features\RestApi;
 use BloggingLive\Features\Seo;
 use BloggingLive\Features\Settings;
+use BloggingLive\Features\Summary;
 use BloggingLive\Repositories\EntryRepository;
 use BloggingLive\Repositories\BloggingLiveRepository;
 use BloggingLive\Templates\TemplateLoader;
@@ -56,6 +60,7 @@ final class Plugin {
 		$templates      = new TemplateLoader();
 		$presenter      = new EntryPresenter();
 		$frontend       = new Frontend( $blogging_lives, $entries, $templates, $presenter );
+		$summary        = new Summary( $entries, $presenter );
 		$this->features = [
 			new PostTypes(),
 			new Metadata(),
@@ -70,6 +75,10 @@ final class Plugin {
 			new Blocks( $frontend ),
 			new RestApi( $blogging_lives, $entries, $frontend ),
 			new Seo( $blogging_lives, $entries, $presenter ),
+			$summary,
+			new Abilities( $blogging_lives, $entries, $presenter, $summary ),
+			new EntityFields(),
+			new BlockBindings( $blogging_lives, $presenter ),
 		];
 
 		foreach ( $this->features as $feature ) {

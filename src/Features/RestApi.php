@@ -212,6 +212,7 @@ final class RestApi implements Feature {
 				'title'              => get_the_title( $blogging_live ),
 				'status'             => $status,
 				'status_label'       => BloggingLiveRepository::status_labels()[ $status ],
+				'summary'            => (string) get_post_meta( $blogging_live->ID, Summary::META_KEY, true ),
 				'coverage_start_gmt' => (string) get_post_meta( $blogging_live->ID, '_blogging_live_start_gmt', true ),
 				'coverage_end_gmt'   => (string) get_post_meta( $blogging_live->ID, '_blogging_live_end_gmt', true ),
 				'last_updated_gmt'   => (string) get_post_meta( $blogging_live->ID, '_blogging_live_last_updated_gmt', true ),

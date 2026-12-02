@@ -3,15 +3,16 @@
 
 	const config = window.BloggingLiveEditor || {};
 	const { registerPlugin } = wp.plugins;
-	const { createElement: el, Fragment } = wp.element;
+	const { createElement: el, Fragment, useEffect } = wp.element;
 	const { useSelect, useDispatch } = wp.data;
 	const { Button, Notice, SelectControl, ToggleControl } = wp.components;
 	const { __ } = wp.i18n;
 	const { addQueryArgs } = wp.url;
-	// PluginDocumentSettingPanel moved from wp.editPost to wp.editor in WordPress 6.6.
-	const PluginDocumentSettingPanel =
-		wp.editor?.PluginDocumentSettingPanel ||
-		wp.editPost.PluginDocumentSettingPanel;
+	const { PluginDocumentSettingPanel } = wp.editor;
+	// On WordPress 7.2+ the toggles and the container select are entity fields
+	// in the inspector (see EntityFields.php), so the panels only add the links
+	// and notices.
+	const fieldsInInspector = !! config.entityFields;
 
 	const editUrl = ( id ) =>
 		addQueryArgs( `${ config.adminUrl }post.php`, {
@@ -82,18 +83,27 @@
 			);
 		}
 
+		if ( fieldsInInspector && ! details ) {
+			return null;
+		}
+
 		return el(
 			PluginDocumentSettingPanel,
 			{
 				name: 'blogging-live-host',
 				title: __( 'Blogging Live', 'blogging-live' ),
 			},
-			el( ToggleControl, {
-				label: __( 'Enable Blogging Live for this content', 'blogging-live' ),
-				checked: !! enabled,
-				onChange: setEnabled,
-				__nextHasNoMarginBottom: true,
-			} ),
+			fieldsInInspector
+				? null
+				: el( ToggleControl, {
+						label: __(
+							'Enable Blogging Live for this content',
+							'blogging-live'
+						),
+						checked: !! enabled,
+						onChange: setEnabled,
+						__nextHasNoMarginBottom: true,
+				  } ),
 			details
 		);
 	};
@@ -106,18 +116,20 @@
 		);
 		const containers = useSelect(
 			( select ) =>
-				select( 'core' ).getEntityRecords(
-					'postType',
-					config.containerType,
-					{
-						per_page: config.containerLimit || 100,
-						status: [ 'publish', 'draft', 'pending', 'private', 'future' ],
-						orderby: 'modified',
-						order: 'desc',
-						context: 'edit',
-						_fields: [ 'id', 'title' ],
-					}
-				),
+				fieldsInInspector
+					? null
+					: select( 'core' ).getEntityRecords(
+						'postType',
+						config.containerType,
+						{
+							per_page: config.containerLimit || 100,
+							status: [ 'publish', 'draft', 'pending', 'private', 'future' ],
+							orderby: 'modified',
+							order: 'desc',
+							context: 'edit',
+							_fields: [ 'id', 'title' ],
+						}
+					  ),
 			[]
 		);
 
@@ -133,6 +145,42 @@
 			} ) )
 		);
 
+		const missingParent = parentId
+			? null
+			: el(
+					Notice,
+					{ status: 'warning', isDismissible: false },
+					__(
+						'Choose a Blogging Live before publishing. Updates without one are saved as drafts.',
+						'blogging-live'
+					)
+			  );
+
+		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
+
+		// Plugin panels start collapsed in the 7.2 inspector, so the warning is
+		// an editor notice there rather than panel content.
+		useEffect( () => {
+			if ( ! fieldsInInspector ) {
+				return;
+			}
+			if ( parentId ) {
+				removeNotice( 'blogging-live-missing-parent' );
+			} else {
+				createWarningNotice(
+					__(
+						'Choose a Blogging Live before publishing. Updates without one are saved as drafts.',
+						'blogging-live'
+					),
+					{ id: 'blogging-live-missing-parent', isDismissible: false }
+				);
+			}
+		}, [ parentId, createWarningNotice, removeNotice ] );
+
+		if ( fieldsInInspector ) {
+			return null;
+		}
+
 		return el(
 			PluginDocumentSettingPanel,
 			{
@@ -146,16 +194,7 @@
 				onChange: ( value ) => setParentId( Number( value ) ),
 				__nextHasNoMarginBottom: true,
 			} ),
-			parentId
-				? null
-				: el(
-						Notice,
-						{ status: 'warning', isDismissible: false },
-						__(
-							'Choose a Blogging Live before publishing. Updates without one are saved as drafts.',
-							'blogging-live'
-						)
-				  ),
+			missingParent,
 			el( ToggleControl, {
 				label: __( 'Pin this update', 'blogging-live' ),
 				checked: !! pinned,

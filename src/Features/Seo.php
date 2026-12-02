@@ -74,6 +74,7 @@ final class Seo implements Feature {
 				'url'               => $host_url,
 				'headline'          => get_the_title( $host_id ),
 				'description'       => $host ? wp_strip_all_tags( get_the_excerpt( $host ) ) : '',
+				'abstract'          => (string) get_post_meta( $blogging_live->ID, Summary::META_KEY, true ),
 				'datePublished'     => $host ? $date_stamp( $host->post_date_gmt ) : '',
 				'dateModified'      => $date_stamp( $modified ? $modified : ( $host ? $host->post_modified_gmt : '' ) ),
 				'coverageStartTime' => $date_stamp( (string) get_post_meta( $blogging_live->ID, '_blogging_live_start_gmt', true ) ),
