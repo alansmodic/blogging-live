@@ -120,6 +120,41 @@ final class AbilitiesTest extends TestCase {
 		);
 	}
 
+	public function test_add_entry_flags_are_saved_before_publish_hooks(): void {
+		[ , $blogging_live_id ] = $this->create_blogging_live();
+		$seen                   = [];
+		$listener               = static function ( int $entry_id ) use ( &$seen ): void {
+			$seen[] = [
+				(bool) get_post_meta( $entry_id, '_blogging_live_is_key_event', true ),
+				get_post_meta( $entry_id, '_blogging_live_author_ids', true ),
+			];
+		};
+		add_action( 'blogging_live_entry_published', $listener );
+
+		wp_get_ability( 'blogging-live/add-entry' )->execute(
+			[
+				'blogging_live_id' => $blogging_live_id,
+				'content'          => 'Winner declared.',
+				'is_key_event'     => true,
+			]
+		);
+		remove_action( 'blogging_live_entry_published', $listener );
+
+		$this->assertSame( [ [ true, [ $this->editor_id ] ] ], $seen );
+	}
+
+	public function test_only_read_abilities_are_public(): void {
+		$meta = wp_get_ability( 'blogging-live/get-blogging-live' )->get_meta();
+		if ( ! array_key_exists( 'public', $meta ) ) {
+			$this->markTestSkipped( 'The public ability flag requires WordPress 7.1 or later.' );
+		}
+
+		$this->assertTrue( $meta['public'] );
+		foreach ( [ 'add-entry', 'update-entry', 'set-status' ] as $name ) {
+			$this->assertFalse( wp_get_ability( 'blogging-live/' . $name )->get_meta()['public'], $name );
+		}
+	}
+
 	public function test_to_blocks_keeps_block_markup(): void {
 		$blocks = '<!-- wp:heading --><h2>Result</h2><!-- /wp:heading -->';
 		$this->assertSame( $blocks, Abilities::to_blocks( $blocks ) );

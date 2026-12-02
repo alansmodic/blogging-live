@@ -24,7 +24,9 @@ final class EntityFields implements Feature {
 	private const ORIGIN = 'blogging-live';
 
 	public function register(): void {
-		if ( ! self::is_supported() ) {
+		// The blogging_live_use_entity_fields filter is checked in each callback,
+		// not here: this runs on plugins_loaded, before themes can add filters.
+		if ( ! function_exists( 'wp_register_entity_fields' ) ) {
 			return;
 		}
 
@@ -34,7 +36,9 @@ final class EntityFields implements Feature {
 	}
 
 	/**
-	 * Whether this WordPress version has the Entity Fields API.
+	 * Whether the settings are registered as entity fields: the Entity Fields API
+	 * exists and the site has not opted out. Call it on init or later, so filters
+	 * added by themes apply.
 	 */
 	public static function is_supported(): bool {
 		/**
@@ -51,6 +55,10 @@ final class EntityFields implements Feature {
 	}
 
 	public function register_fields(): void {
+		if ( ! self::is_supported() ) {
+			return;
+		}
+
 		wp_register_entity_fields(
 			self::ORIGIN,
 			'postType',
@@ -103,6 +111,10 @@ final class EntityFields implements Feature {
 	}
 
 	public function add_view_config_filters(): void {
+		if ( ! self::is_supported() ) {
+			return;
+		}
+
 		add_filter( wp_get_entity_view_config_hook_name( 'postType', PostTypes::ENTRY_POST_TYPE ), [ $this, 'entry_view_config' ] );
 
 		foreach ( PostTypes::host_post_types() as $post_type ) {

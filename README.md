@@ -136,7 +136,7 @@ The core `wp/v2` endpoints for containers and entries apply the same rule: a pub
 
 ## Abilities
 
-On WordPress 6.9 and newer, the plugin registers these abilities in the `blogging-live` category. They are available through `wp_get_ability()`, the REST API at `/wp-json/wp-abilities/v1/abilities/{name}/run`, and, from 7.1, to MCP and AI clients:
+On WordPress 6.9 and newer, the plugin registers these abilities in the `blogging-live` category. They are available through `wp_get_ability()` and the REST API at `/wp-json/wp-abilities/v1/abilities/{name}/run`, to users who pass their permission checks. From 7.1, `get-blogging-live` is also public, which offers it to MCP and AI clients. The write abilities are not public by default; a site opts them in by setting `meta.public` with the `blogging_live_ability_args` filter.
 
 | Ability | What it does | Required |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ On WordPress 6.9 and newer, the plugin registers these abilities in the `bloggin
 | `blogging-live/add-entry` | Publishes an update, or saves a draft, from text or block markup | `publish_blogging_live_entries` (or `edit_blogging_live_entries` for drafts) and edit access to the container |
 | `blogging-live/update-entry` | Edits an update's content, title, status, pinned, or key-event flag | Edit access to the update |
 | `blogging-live/set-status` | Sets the event to scheduled, live, or ended | Edit access to the container |
-| `blogging-live/generate-summary` | Writes a recap with the site's AI provider (WordPress 7.0+, only when AI is available) | Edit access to the container |
+| `blogging-live/generate-summary` | Writes a recap with the site's AI provider and returns it for review; saves it only when `save` is `true` (WordPress 7.0+, only when AI is available) | Edit access to the container |
 
 Example, posting an update over REST:
 

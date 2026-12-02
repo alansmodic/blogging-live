@@ -4,7 +4,7 @@ Tags: liveblog, publishing, gutenberg, rest-api, newsroom
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,7 +51,7 @@ No. Editorial content is preserved by default.
 
 == Changelog ==
 
-= Unreleased =
+= 1.1.0 =
 * Tested with WordPress 7.2; requires WordPress 6.6.
 * Abilities API integration, AI-generated summaries, Interactivity API reader, 7.2 inspector fields, and Block Bindings sources.
 

@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- Added: Abilities API integration (WordPress 6.9+): `blogging-live/get-blogging-live`, `add-entry`, `update-entry`, `set-status`, and `generate-summary`, available to PHP, REST, and, from 7.1, MCP and AI clients. On 7.2 they declare `required_capabilities`.
+- Added: Abilities API integration (WordPress 6.9+): `blogging-live/get-blogging-live`, `add-entry`, `update-entry`, `set-status`, and `generate-summary`, available to PHP and REST. From 7.1, the read-only `get-blogging-live` is also public, which offers it to MCP and AI clients; write abilities are opt-in through `blogging_live_ability_args`. `generate-summary` returns a summary for review and saves it only when asked. Where supported, abilities declare `required_capabilities`.
 - Added: event summaries, shown under the title, in the container REST response, and as `abstract` in the structured data. On WordPress 7.0+ with a connected AI provider, **Generate with AI** drafts one through the WordPress AI Client.
 - Added: on WordPress 7.2, the update's Blogging Live, pinned, and key-event settings and the host's enable setting are entity fields, so they appear in the DataForm inspector and Quick Edit; the sidebar panels keep only the links there, and the missing-Blogging-Live warning becomes an editor notice.
 - Added: `blogging-live/event` and `blogging-live/entry` Block Bindings sources.
